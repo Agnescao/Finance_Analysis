@@ -1,0 +1,39 @@
+2[project]
+name = "finance-rag"
+version = "0.1.0"
+description = "Finance RAG chatbot skeleton with Agent, Memory, and RAG layers."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openai==2.30.0",
+    "pymilvus==2.6.11",
+    "pydantic==2.12.5",
+]
+
+[project.optional-dependencies]
+pdf = [
+    "mineru[all]==3.0.7",
+]
+ui = [
+    "mem0ai==1.0.9",
+    "streamlit==1.56.0",
+]
+legacy = [
+    "llama-index==0.14.19",
+]
+full = [
+    "openai==2.30.0",
+    "pymilvus==2.6.11",
+    "mineru[all]==3.0.7",
+    "mem0ai==1.0.9",
+    "streamlit==1.56.0",
+    "llama-index==0.14.19",
+    "pydantic==2.12.5",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["finance_rag*"]

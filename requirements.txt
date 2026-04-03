@@ -1,0 +1,7 @@
+openai==2.30.0
+pymilvus==2.6.11
+mineru[all]==3.0.7
+mem0ai==1.0.9
+streamlit==1.56.0
+llama-index==0.14.19
+pydantic==2.12.5
