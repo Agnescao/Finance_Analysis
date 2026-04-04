@@ -76,6 +76,9 @@ def main() -> None:
         backend=settings.mineru_backend,
         method=settings.mineru_method,
         lang=settings.mineru_lang,
+        timeout_sec=settings.mineru_timeout_sec,
+        max_retries=settings.mineru_max_retries,
+        retry_backoff_sec=settings.mineru_retry_backoff_sec,
         force_reparse=settings.mineru_force_reparse,
     )
     catalog = ReportCatalog(settings.reports_dir)

@@ -5,6 +5,11 @@ from pathlib import Path
 import os
 import sys
 
+from finance_rag.env import load_project_env
+
+
+load_project_env()
+
 
 @dataclass(slots=True)
 class AppSettings:
@@ -27,6 +32,11 @@ class AppSettings:
     mineru_backend: str = field(default_factory=lambda: os.getenv("FINANCE_RAG_MINERU_BACKEND", "pipeline"))
     mineru_method: str = field(default_factory=lambda: os.getenv("FINANCE_RAG_MINERU_METHOD", "auto"))
     mineru_lang: str = field(default_factory=lambda: os.getenv("FINANCE_RAG_MINERU_LANG", "en"))
+    mineru_timeout_sec: int = field(default_factory=lambda: int(os.getenv("FINANCE_RAG_MINERU_TIMEOUT_SEC", "120")))
+    mineru_max_retries: int = field(default_factory=lambda: int(os.getenv("FINANCE_RAG_MINERU_MAX_RETRIES", "2")))
+    mineru_retry_backoff_sec: float = field(
+        default_factory=lambda: float(os.getenv("FINANCE_RAG_MINERU_RETRY_BACKOFF_SEC", "2.0"))
+    )
     mineru_workers: int = field(default_factory=lambda: int(os.getenv("FINANCE_RAG_MINERU_WORKERS", "2")))
     mineru_force_reparse: bool = field(
         default_factory=lambda: os.getenv("FINANCE_RAG_MINERU_FORCE_REPARSE", "false").lower() == "true"
@@ -51,7 +61,7 @@ class AppSettings:
     dense_weight: float = field(default_factory=lambda: float(os.getenv("FINANCE_RAG_DENSE_WEIGHT", "0.7")))
     sparse_weight: float = field(default_factory=lambda: float(os.getenv("FINANCE_RAG_SPARSE_WEIGHT", "0.3")))
     enable_mem0: bool = field(
-        default_factory=lambda: os.getenv("FINANCE_RAG_ENABLE_MEM0", "false").lower() == "true"
+        default_factory=lambda: os.getenv("FINANCE_RAG_ENABLE_MEM0", "true").lower() == "true"
     )
     llm_model: str = field(default_factory=lambda: os.getenv("FINANCE_RAG_LLM_MODEL", "gpt-4.1-mini"))
     llm_api_key: str = field(

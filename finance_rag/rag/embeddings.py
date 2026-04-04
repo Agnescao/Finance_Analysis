@@ -1,8 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import logging
 import os
+import time
 
+
+LOGGER = logging.getLogger(__name__)
 
 EMBEDDING_DIMS = {
     "text-embedding-3-small": 1536,
@@ -14,10 +18,11 @@ EMBEDDING_DIMS = {
 @dataclass(slots=True)
 class OpenAIEmbeddingClient:
     model: str = "text-embedding-3-small"
-    batch_size: int = 32
+    batch_size: int = 10
     api_key: str | None = None
     base_url: str | None = None
     dimension_override: int | None = None
+    _client: object = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         try:
@@ -40,10 +45,30 @@ class OpenAIEmbeddingClient:
         return self.embed_texts([text])[0]
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        started_at = time.perf_counter()
+        LOGGER.info(
+            "Embedding request model=%s text_count=%s batch_size=%s",
+            self.model,
+            len(texts),
+            self.batch_size,
+        )
         vectors: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
+            batch_started_at = time.perf_counter()
             response = self._client.embeddings.create(model=self.model, input=batch)
             ordered = sorted(response.data, key=lambda item: item.index)
             vectors.extend([list(item.embedding) for item in ordered])
+            LOGGER.info(
+                "Embedding batch finished model=%s batch_count=%s elapsed_ms=%s",
+                self.model,
+                len(batch),
+                int((time.perf_counter() - batch_started_at) * 1000),
+            )
+        LOGGER.info(
+            "Embedding request finished model=%s vector_count=%s elapsed_ms=%s",
+            self.model,
+            len(vectors),
+            int((time.perf_counter() - started_at) * 1000),
+        )
         return vectors

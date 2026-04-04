@@ -19,6 +19,25 @@ class ClarificationPolicy:
     def __init__(self, *, min_retrieval_score: float = 0.3) -> None:
         self.min_retrieval_score = min_retrieval_score
 
+    def is_clarification_reply(self, trigger_code: str, reply: str) -> bool:
+        lowered = reply.lower().strip()
+        if not lowered:
+            return False
+
+        if trigger_code == "P1":
+            return self._has_entity_reply(lowered)
+        if trigger_code in {"P2", "P6"}:
+            return self._has_year_reply(lowered)
+        if trigger_code in {"P3", "P5"}:
+            return self._has_metric_reply(lowered)
+        if trigger_code == "P4":
+            return self._has_caliber_reply(lowered)
+        if trigger_code == "R3":
+            return self._has_partial_data_reply(lowered) or self._has_entity_reply(lowered)
+        if trigger_code == "R4":
+            return self._has_growth_fallback_reply(lowered)
+        return False
+
     def check_pre_retrieval(
         self,
         query: str,
@@ -130,7 +149,8 @@ class ClarificationPolicy:
 
         is_growth_query = any(token in lowered for token in ("growth", "同比", "增速", "增长"))
         years_found = {chunk.year for chunk in chunks if chunk.year.isdigit()}
-        if is_growth_query and len(years_found) < 2:
+        has_growth_evidence = self._has_disclosed_growth_evidence(chunks)
+        if is_growth_query and len(years_found) < 2 and not has_growth_evidence:
             return ClarificationResult(
                 needs_clarification=True,
                 question="当前仅找到单一年份的数据，缺少增长率对比基准。是否改为只展示绝对值？",
@@ -177,3 +197,123 @@ class ClarificationPolicy:
             year = getattr(chunk, "year", "unknown")
             lines.append(f"- {bank} {year} {page_label}: {excerpt}")
         return "\n".join(lines)
+
+    @staticmethod
+    def _has_disclosed_growth_evidence(chunks: list[object]) -> bool:
+        growth_pattern = re.compile(
+            r"(\bvs\.?\s*20\d{2}\b|\bcompared to\b|\byear[- ]over[- ]year\b|\byoy\b|同比|增长|增速)",
+            flags=re.IGNORECASE,
+        )
+        number_pattern = re.compile(
+            r"(\$ ?\d[\d.,]*|\d[\d.,]* ?%|\d[\d.,]* ?bps|\d[\d.,]* basis points|\d[\d.,]* (?:billion|million|bn|m))",
+            flags=re.IGNORECASE,
+        )
+        directional_tokens = ("growth of", "increased", "decreased", "up ", "down ", "higher", "lower")
+
+        for chunk in chunks:
+            excerpt = str(getattr(chunk, "excerpt", "") or "")
+            if not excerpt:
+                continue
+            lowered_excerpt = excerpt.lower()
+            if growth_pattern.search(excerpt) and number_pattern.search(excerpt):
+                return True
+            if any(token in lowered_excerpt for token in directional_tokens) and number_pattern.search(excerpt):
+                return True
+        return False
+
+    @staticmethod
+    def _has_entity_reply(lowered: str) -> bool:
+        entity_tokens = (
+            "standard chartered",
+            "citi",
+            "citigroup",
+            "both",
+            "compare both",
+            "两家",
+            "对比",
+            "都看",
+            "一起看",
+        )
+        return any(token in lowered for token in entity_tokens) or bool(
+            re.search(r"(?<![a-z])sc(?![a-z])", lowered)
+        )
+
+    @staticmethod
+    def _has_year_reply(lowered: str) -> bool:
+        return bool(re.search(r"\b20\d{2}\b", lowered)) or any(
+            token in lowered for token in ("latest", "this year", "今年", "最新")
+        )
+
+    @staticmethod
+    def _has_metric_reply(lowered: str) -> bool:
+        metric_tokens = (
+            "profitability",
+            "revenue growth",
+            "capital adequacy",
+            "asset quality",
+            "shareholder return",
+            "revenue",
+            "profit",
+            "income",
+            "net income",
+            "net profit",
+            "cet1",
+            "rote",
+            "roe",
+            "roa",
+            "capital",
+            "asset",
+            "loan",
+            "deposit",
+            "盈利能力",
+            "收入增长",
+            "资本充足",
+            "资产质量",
+            "股东回报",
+            "营收",
+            "收入",
+            "利润",
+            "净利润",
+            "资本",
+            "资产",
+            "贷款",
+            "存款",
+        )
+        return any(token in lowered for token in metric_tokens)
+
+    @staticmethod
+    def _has_caliber_reply(lowered: str) -> bool:
+        return any(token in lowered for token in ("reported", "underlying", "adjusted", "statutory"))
+
+    @staticmethod
+    def _has_partial_data_reply(lowered: str) -> bool:
+        return any(
+            token in lowered
+            for token in (
+                "show partial",
+                "partial",
+                "continue",
+                "use what you have",
+                "先看已有",
+                "只看已有",
+                "继续",
+                "可以",
+                "好的",
+            )
+        )
+
+    @staticmethod
+    def _has_growth_fallback_reply(lowered: str) -> bool:
+        return any(
+            token in lowered
+            for token in (
+                "absolute",
+                "show absolute",
+                "continue",
+                "yes",
+                "只看绝对值",
+                "继续",
+                "可以",
+                "好的",
+            )
+        )

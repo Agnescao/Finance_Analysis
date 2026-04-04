@@ -147,11 +147,65 @@
       subprocess.run(args, ...)
 
   这样本地开发用本地解析，生产环境配个 FINANCE_RAG_MINERU_SERVER_URL 就自动走云端 GPU 推理了。T4 跑你那个 410 页的年报大概 5-10 分钟就搞定。
+ 我发现 if _is_casual_chat(query):是使用规则来的， Agent 框架选型**：
+     - 可以用 LlamaIndex 的 Agent 模块（如 `ReActAgent` 风格），
 
 
-![img_1.png](img_1.png)
-![img_2.png](img_2.png)
-![img_3.png](img_3.png)
-![img_4.png](img_4.png)
-![img_5.png](img_5.png)
-![img_6.png](img_6.png)
+• 对，这里你指出得对。if _is_casual_chat(query): 这一段是我为了先把体验问题压住，加的规则分流；它不属于严格意义上的 LlamaIndex ReActAgent 决策链。
+
+  更准确地说，现在的实现是：
+
+  - ReActAgent 负责报告类问答里的工具调用
+      - memory -> plan -> retrieval -> answer
+  - 但“是否属于闲聊 / 是否进入报告检索”这一步，还是外层的规则路由
+  - 所以它是“Agent + heuristic router”，不是“纯 Agent 决策”
+
+  如果按你最初文档里对 Agent 框架的要求，更合理的做法是把这层也交给 LLM/Agent，而不是硬编码规则。通常有两种改法。
+
+  更符合你需求的改法
+
+  - 增加一个 router 步骤，由 LLM 判断当前消息属于：
+      - casual_chat                                                                                                                                                                                                                 
+      - report_qa                                                                                                                                                                                                                   
+      - report_compare
+      - clarification_reply                                                                                                                                                                                                         
+  - 然后再决定：                                                                                                                                                                                                                    
+      - 闲聊直接普通回复                                                                                                                                                                                                            
+      - 报告问答进入检索                                                                                                                                                                                                            
+      - 对比题进入多文档检索                                                                                                                                                                                                        
+      - 澄清回复回到上一轮 pending task                                                                                                                                                                                             
+                                                                                                                                                                                                                                    
+  如果坚持 ReAct 风格                                                                                                                                                                                                               
+                                                                                                                                                                                                                                    
+  - 去掉 _is_casual_chat                                                                                                                                                                                                            
+  - 给 ReActAgent 提供不同工具：                                                                                                                                                                                                    
+      - respond_casually                                                                                                                                                                                                            
+      - get_user_memory                                                                                                                                                                                                             
+      - build_agent_plan                                                                                                                                                                                                            
+      - retrieve_financial_evidence                                                                                                                                                                                                 
+  - 让 agent 自己先决定要不要调用检索工具                                                                                                                                                                                           
+  - 外层只保留极少数“工程保护逻辑”                                                                                                                                                                                                  
+
+  - 先解决你提到的明显 UX 问题
+  - 避免 hello 这种输入也打到 Milvus
+  - 让当前系统先变得可用
+
+  但从架构纯度上讲，你说得没错，这一段确实和“Agent 框架主导决策”不一致。
+
+  我的建议是下一步这样改：
+
+  1. 删除 _is_casual_chat 这类外层规则
+  2. 增加一个 LLM router，或者直接让 ReActAgent 决定是否调用 retrieval tool
+  3. 只保留外层的 session/pending clarification 状态管理
+  4. 把“普通聊天”“报告总结”“报告对比”统一进 agent 决策链
+
+ heuristic casual router + HITL policy + ReAct 做报告工具编排，
+
+![img_1.png](images/pdf_parser/img_1.png)
+![img_2.png](images/pdf_parser/img_2.png)
+![img_3.png](images/pdf_parser/img_3.png)
+![img_4.png](images/pdf_parser/img_4.png)
+![img_5.png](images/pdf_parser/img_5.png)
+![img_6.png](images/pdf_parser/img_6.png)
+![img_7.png](images/pdf_parser/img_7.png)
+![img.png](images/chat_test/img.png)

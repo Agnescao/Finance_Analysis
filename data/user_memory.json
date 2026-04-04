@@ -1,10 +1,11 @@
 {
   "demo-user": {
-    "preferred_year": "2025",
+    "preferred_year": "2024",
     "preferred_entities": "citi, standard chartered",
     "output_format": "markdown",
     "language": "zh",
-    "preferred_metrics": "revenue"
+    "preferred_metrics": "net_profit",
+    "caliber": "reported"
   },
   "test-user": {
     "preferred_entities": "standard chartered"

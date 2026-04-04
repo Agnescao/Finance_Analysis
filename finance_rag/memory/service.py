@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import logging
 import re
 
 from .base import MemoryBackend, MemoryRecord
 
+
+LOGGER = logging.getLogger(__name__)
 
 ENTITY_ALIASES = {
     "standard chartered": "standard chartered",
@@ -19,6 +22,10 @@ METRIC_KEYWORDS = {
     "rote": ("rote", "return on tangible equity"),
     "roe": ("roe", "return on equity"),
     "roa": ("roa", "return on assets"),
+    "total_assets": ("total assets", "average assets", "总资产"),
+    "loans": ("gross loans", "loans and advances", "customer loans", "贷款总额", "贷款"),
+    "deposits": ("customer deposits", "deposit balances", "客户存款", "存款"),
+    "capital": ("capital", "capital resources", "资本"),
     "asset_quality": ("asset quality", "贷款质量", "不良贷款", "npl"),
     "shareholder_return": ("shareholder return", "dividend", "分红", "股东回报"),
 }
@@ -30,14 +37,26 @@ class UserPreferenceMemory:
     def __init__(self, backend: MemoryBackend) -> None:
         self.backend = backend
 
+    def get_memory(self, user_id: str) -> MemoryRecord:
+        return self.backend.get_memory(user_id)
+
+    def update_memory(self, user_id: str, new_preferences: dict[str, str]) -> MemoryRecord:
+        if not new_preferences:
+            return self.get_memory(user_id)
+        LOGGER.info("Updating long-term memory user_id=%s keys=%s", user_id, sorted(new_preferences.keys()))
+        return self.backend.update_memory(user_id, new_preferences)
+
+    def get_react_memory(self, user_id: str) -> object | None:
+        return self.backend.get_react_memory(user_id)
+
     def get(self, user_id: str) -> MemoryRecord:
-        return self.backend.get_preferences(user_id)
+        return self.get_memory(user_id)
 
     def capture_from_message(self, user_id: str, message: str) -> MemoryRecord:
         updates = self.extract_updates(message)
         if not updates:
-            return self.get(user_id)
-        return self.backend.update_preferences(user_id, updates)
+            return self.get_memory(user_id)
+        return self.update_memory(user_id, updates)
 
     @staticmethod
     def extract_updates(message: str) -> dict[str, str]:
