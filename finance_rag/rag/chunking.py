@@ -21,9 +21,18 @@ METRIC_KEYWORDS: dict[str, tuple[str, ...]] = {
         "profit attributable to ordinary shareholders",
         "citigroup net income",
     ),
+    "profit_before_tax": (
+        "profit before tax",
+        "profit before taxation",
+        "underlying profit before tax",
+        "underlying profit before taxation",
+    ),
     "operating_income": ("operating income",),
     "cet1": ("cet1", "common equity tier 1"),
     "rote": ("rote", "return on tangible equity"),
+    "total_assets": ("total assets", "average assets", "balance sheet assets"),
+    "loans": ("gross loans", "loans and advances", "loans and advances to customers", "customer loans", "loan book"),
+    "deposits": ("customer deposits", "deposit balances", "customer accounts"),
     "capital": ("capital", "capital ratio", "risk-weighted assets", "rwa"),
     "asset_quality": (
         "asset quality",
@@ -32,6 +41,7 @@ METRIC_KEYWORDS: dict[str, tuple[str, ...]] = {
         "non-performing",
         "npl",
     ),
+    "shareholder_return": ("dividend", "buyback", "share repurchase", "shareholder return"),
 }
 
 NOISE_PATTERNS: tuple[str, ...] = (
@@ -193,6 +203,8 @@ class FinancialChunkBuilder:
                 continue
 
             if block_type in {"text", "list"}:
+                if text_buffer and text_page_end is not None and block.page_number != text_page_end:
+                    flush_text_buffer()
                 if text_page_start is None:
                     text_page_start = block.page_number
                 text_page_end = block.page_number

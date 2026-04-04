@@ -94,3 +94,15 @@ Query rewriting in `milvus_hybrid.py` expands financial terms to cover both nami
 - `data/index_cache/` — cached MinerU outputs
 - `data/mineru/` — MinerU extraction results
 - `data/user_memory.json` — local user preferences
+
+
+
+1. “在编写任何代码之前，请先描述你的方案并等待批准。如果需求不明确，在编写任何代码之前务必提出澄清问题。”
+
+2. “如果一项任务需要修改超过 3 个文件，请先停下来，将其分解成更小的任务。”
+
+3. “编写代码后，列出可能出现的问题，并建议相应的测试用例来覆盖这些问题。”
+
+4. “当发现 bug 时，首先要编写一个能够重现该 bug 的测试，然后不断修复它，直到测试通过为止。”
+
+5. “每次我纠正你之后，就在 CLAUDE.md 文件中添加一条新规则，这样就不会再发生这种情况了。”

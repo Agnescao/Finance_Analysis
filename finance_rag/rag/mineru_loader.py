@@ -60,10 +60,17 @@ class MinerUContentLoader:
         candidates = [
             self.mineru_dir / document.doc_id / "content_list.json",
             self.mineru_dir / document.path.stem / "content_list.json",
+            self.mineru_dir / document.path.stem / "txt" / f"{document.path.stem}_content_list.json",
+            self.mineru_dir / document.path.stem / "txt" / f"{document.path.stem}_content_list_v2.json",
+            self.mineru_dir / document.doc_id / "txt" / f"{document.path.stem}_content_list.json",
+            self.mineru_dir / document.doc_id / "txt" / f"{document.path.stem}_content_list_v2.json",
             self.mineru_dir / f"{document.path.stem}.json",
             self.mineru_dir / f"{document.path.stem}_content_list.json",
+            self.mineru_dir / f"{document.path.stem}_content_list_v2.json",
             self.mineru_dir / document.doc_id / f"{document.path.stem}_content_list.json",
+            self.mineru_dir / document.doc_id / f"{document.path.stem}_content_list_v2.json",
             self.mineru_dir / document.path.stem / f"{document.path.stem}_content_list.json",
+            self.mineru_dir / document.path.stem / f"{document.path.stem}_content_list_v2.json",
         ]
         for candidate in candidates:
             if candidate.exists():
@@ -76,7 +83,7 @@ class MinerUContentLoader:
         for root in search_roots:
             if not root.exists():
                 continue
-            for pattern in ("content_list.json", "*_content_list.json"):
+            for pattern in ("content_list.json", "*_content_list.json", "*_content_list_v2.json"):
                 matches = sorted(root.rglob(pattern))
                 if matches:
                     return matches[0]
@@ -95,7 +102,11 @@ class MinerUContentLoader:
 
     @staticmethod
     def _parse_page_number(item: dict[str, object]) -> int:
-        for key in ("page_idx", "page_no", "page_num", "page_number"):
+        if isinstance(item.get("page_idx"), int):
+            return int(item["page_idx"]) + 1
+        if isinstance(item.get("page_idx"), str) and str(item["page_idx"]).isdigit():
+            return int(str(item["page_idx"])) + 1
+        for key in ("page_no", "page_num", "page_number"):
             value = item.get(key)
             if isinstance(value, int) and value > 0:
                 return value

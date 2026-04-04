@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from finance_rag.agent import FinanceChatAgent
 from finance_rag.agent.clarification import ClarificationPolicy
 from finance_rag.config import AppSettings
@@ -13,14 +15,28 @@ from finance_rag.rag import (
 )
 
 
+LOGGER = logging.getLogger(__name__)
+
+
 def build_agent(settings: AppSettings | None = None) -> FinanceChatAgent:
     settings = settings or AppSettings()
+    LOGGER.info(
+        "Building agent llm_model=%s enable_mem0=%s enable_milvus=%s enable_hitl=%s max_clarification_rounds=%s top_k=%s",
+        settings.llm_model,
+        settings.enable_mem0,
+        settings.enable_milvus,
+        settings.enable_hitl,
+        settings.max_clarification_rounds,
+        settings.retrieval_top_k,
+    )
 
     memory_backend = LocalJsonMemory(settings.memory_file)
     if settings.enable_mem0:
         try:
             memory_backend = Mem0MemoryAdapter(settings.memory_file, settings.mem0_dir)
+            LOGGER.info("Using Mem0MemoryAdapter for long-term memory")
         except Exception:
+            LOGGER.exception("Failed to initialize Mem0MemoryAdapter; falling back to LocalJsonMemory")
             memory_backend = LocalJsonMemory(settings.memory_file)
 
     memory_service = UserPreferenceMemory(memory_backend)
@@ -50,7 +66,9 @@ def build_agent(settings: AppSettings | None = None) -> FinanceChatAgent:
                 ),
                 embedding_client=embedding_client,
             )
+            LOGGER.info("Using MilvusHybridRetriever top_k=%s", settings.retrieval_top_k)
         except Exception:
+            LOGGER.exception("Failed to initialize MilvusHybridRetriever; falling back to ReportRetriever")
             retriever = ReportRetriever(report_catalog)
 
     return FinanceChatAgent(

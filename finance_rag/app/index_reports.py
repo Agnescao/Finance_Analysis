@@ -44,6 +44,21 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Do not invoke MinerU parsing. Only use existing outputs under data/mineru.",
     )
+    parser.add_argument(
+        "--append",
+        action="store_true",
+        help="Append/upsert into the existing Milvus collection instead of dropping and recreating it.",
+    )
+    parser.add_argument(
+        "--replace-docs",
+        action="store_true",
+        help="When used with --append, delete existing rows for the selected doc_id values before indexing.",
+    )
+    parser.add_argument(
+        "--delete-docs-only",
+        action="store_true",
+        help="Delete existing rows for the selected doc_id values and exit without inserting new chunks.",
+    )
     return parser.parse_args()
 
 
@@ -136,16 +151,22 @@ def main() -> None:
             backend=settings.mineru_backend,
             method=settings.mineru_method,
             lang=settings.mineru_lang,
+            timeout_sec=settings.mineru_timeout_sec,
+            max_retries=settings.mineru_max_retries,
+            retry_backoff_sec=settings.mineru_retry_backoff_sec,
             force_reparse=settings.mineru_force_reparse,
         )
     logging.info(
-        "Start index rebuild. reports_dir=%s mineru_dir=%s collection=%s workers=%d selected_docs=%d skip_parse=%s",
+        "Start index rebuild. reports_dir=%s mineru_dir=%s collection=%s workers=%d selected_docs=%d skip_parse=%s append=%s replace_docs=%s delete_docs_only=%s",
         settings.reports_dir,
         settings.mineru_dir,
         settings.milvus_collection,
         max(1, settings.mineru_workers),
         len(selected_documents),
         args.skip_parse,
+        args.append,
+        args.replace_docs,
+        args.delete_docs_only,
     )
     mineru_loader = MinerUContentLoader(settings.mineru_dir, chunk_builder=chunk_builder, parser=mineru_parser)
     collection_manager = MilvusCollectionManager(milvus_settings, embedding_client=embedding_client)
@@ -157,9 +178,16 @@ def main() -> None:
         parse_workers=settings.mineru_workers,
     )
 
-    inserted = indexer.rebuild()
+    inserted = indexer.rebuild(
+        recreate_collection=not args.append,
+        replace_existing_docs=args.replace_docs,
+        delete_only=args.delete_docs_only,
+    )
     logging.info("Index rebuild finished. inserted_chunks=%d collection=%s", inserted, settings.milvus_collection)
-    print(f"Indexed {inserted} chunks into Milvus collection `{settings.milvus_collection}`.")
+    if args.delete_docs_only:
+        print(f"Deleted selected docs from Milvus collection `{settings.milvus_collection}`.")
+    else:
+        print(f"Indexed {inserted} chunks into Milvus collection `{settings.milvus_collection}`.")
 
 
 if __name__ == "__main__":

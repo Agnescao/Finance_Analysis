@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 import json
+from pathlib import Path
 
 from .base import MemoryBackend, MemoryRecord
 
@@ -13,12 +13,12 @@ class LocalJsonMemory(MemoryBackend):
         if not self.storage_path.exists():
             self.storage_path.write_text("{}", encoding="utf-8")
 
-    def get_preferences(self, user_id: str) -> MemoryRecord:
+    def get_memory(self, user_id: str) -> MemoryRecord:
         payload = self._read()
         preferences = payload.get(user_id, {})
         return MemoryRecord(user_id=user_id, preferences=preferences)
 
-    def update_preferences(self, user_id: str, updates: dict[str, object]) -> MemoryRecord:
+    def update_memory(self, user_id: str, updates: dict[str, object]) -> MemoryRecord:
         payload = self._read()
         current = payload.get(user_id, {})
         current.update(updates)
